@@ -219,6 +219,20 @@ GPU en los sistemas que mas cuestan en el Poco X3 NFC:
     y mcs/build/deps del apartado 2.9.
 
 
+2.11 tools/build_mono_bcl.sh  (correccion durante la compilacion)
+---------------------------------------------------------------
+  * System.Core fallaba con "Metadata file class/lib/net_4_x/Mono.Posix.dll
+    could not be found": en el perfil net_4_x, System.Core referencia
+    Mono.Posix.dll y el orden del bucle lo dejaba para el final.
+  * El orden de ASSEMBLIES se alinea con mcs/class/Makefile (net_4_x_dirs):
+    corlib, Mono.Security, System, System.XML, Mono.Posix, System.Core,
+    System.Security, System.Configuration, System.Transactions,
+    Mono.Data.Tds, System.EnterpriseServices, System.Numerics,
+    System.Xml.Linq.
+  * Las dependencias cruzadas (bare/System, secxml/System, etc.) ya las
+    resuelven las propias reglas de los Makefiles de Mono.
+
+
 --- 3. QUE NO SE CAMBIO (Y POR QUE) --------------------------------------------
 
   * No se usa armv8.6-a+i8mm: el Snapdragon 732G solo soporta ARMv8.2-A con
@@ -291,6 +305,9 @@ GPU en los sistemas que mas cuestan en el Poco X3 NFC:
 
     fix(poco-x3-nfc): v0.2.6-perf.1 - BCL con toolchain Mono del sistema (mcs y sn)
         -> tools/build_mono_bcl.sh, docker/Dockerfile, VERSIONES.txt
+
+    fix(poco-x3-nfc): v0.2.6-perf.1 - orden de compilacion de BCL (Mono.Posix antes de System.Core)
+        -> tools/build_mono_bcl.sh, VERSIONES.txt
 
 
 --- 6. PENDIENTE / SIGUIENTES PASOS --------------------------------------------

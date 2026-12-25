@@ -20,7 +20,10 @@ mkdir -p "$DST" "$ASSETS"
 mkdir -p "$SRC/mcs/build/deps"
 make -C "$SRC/mcs/build" MONO_VERSION=4.8.0
 
-ASSEMBLIES="corlib System System.XML Mono.Security System.Configuration System.Core System.Security System.Transactions Mono.Data.Tds System.EnterpriseServices System.Numerics System.Xml.Linq Mono.Posix"
+# Build order follows Mono's mcs/class/Makefile net_4_x_dirs: Mono.Posix must
+# exist before System.Core (its net_4_x build references Mono.Posix.dll) and
+# System.XML depends on System.Configuration/System.Security.
+ASSEMBLIES="corlib Mono.Security System System.XML Mono.Posix System.Core System.Security System.Configuration System.Transactions Mono.Data.Tds System.EnterpriseServices System.Numerics System.Xml.Linq"
 DLLS="mscorlib.dll System.dll System.Xml.dll Mono.Security.dll System.Configuration.dll System.Core.dll System.Security.dll System.Transactions.dll Mono.Data.Tds.dll System.EnterpriseServices.dll System.Numerics.dll System.Xml.Linq.dll Mono.Posix.dll"
 
 # The BCL is cross-built with the system Mono toolchain (mono-devel):
