@@ -22,6 +22,88 @@ Nota de nomenclatura:
 
 
 ================================================================================
+[0.2.6-perf.2]  Arreglo del arranque: driver DD-Turnip + hooks de adrenotools
+================================================================================
+
+FECHA            : 2026-12-25
+BASE             : 0.2.6 (Lazy JIT) de XHYN-PH
+versionCode      : 9 -> 10
+versionName      : "0.2.6-perf.1" -> "0.2.6-perf.2"
+OBJETIVO         : Hacer que el APK AOT arranque en el Poco X3 NFC. Con
+                   perf.1 el juego se cerraba al pulsar PLAY por un fallo de
+                   inicializacion de DXVK/D3D11.
+
+--- 1. DIAGNOSTICO (por que se cerraba perf.1) ---------------------------------
+
+  * DXVK 2.6.9 con el driver Vulkan del sistema (Adreno 618, Vulkan 1.1,
+    0.502.0): "Device does not support Vulkan 1.3 ... No adapters found",
+    CreateDXGIFactory 0x80004005, sin D3D9 -> SIGSEGV en libhp_dxvk_269.so.
+  * DXVK 1.9.2 con el driver del sistema: "GPU lacks optional features:
+    multiViewport transformFeedback" -> "Requested feature level not
+    supported" -> D3D11CreateDevice 0x80070057 -> ExitProcess(1).
+  * La release oficial Lazy 0.2.6 SI trae dentro el driver Vulkan
+    DD-Turnip v0.9.1 (assets/adreno_builtin/libvulkan_freedreno.so, Mesa
+    freedreno, Vulkan 1.3), pero ese .so NO esta en git (esta ignorado por
+    *.so), asi que el APK AOT se compilaba sin el.
+  * Ademas el APK AOT no empaquetaba las 4 librerias hook de
+    libadrenotools (libhook_impl.so, libmain_hook.so,
+    libfile_redirect_hook.so, libgsl_alloc_hook.so): el script solo pedia
+    a ninja los objetivos main/hp_dxvk_192/hp_dxvk_269 y los hooks
+    (objetivos separados en libadrenotools) nunca se compilaban; el bucle
+    que los copiaba los saltaba en silencio. Sin ellos el launcher no
+    puede cargar ningun driver custom/builtin.
+
+--- 2. CAMBIOS ARCHIVO POR ARCHIVO ----------------------------------------------
+
+2.1 .github/workflows/aot-build.yml
+    - Nuevo paso "Fetch built-in DD-Turnip Vulkan driver" antes del build:
+      descarga el APK oficial Lazy 0.2.6 de XHYN-PH (GitHub Releases),
+      extrae assets/adreno_builtin/libvulkan_freedreno.so (8.922.448 bytes),
+      comprueba su SHA-256
+      (b6f8fa0959440be9a87bbdb9e358fbc819eefb8cb6344105aac1e21b1a461f50)
+      y lo deja en android/app/src/main/assets/adreno_builtin/ para que
+      Gradle lo empaquete. El .so sigue sin subirse al repo (*.so en
+      .gitignore).
+    - Con el asset presente, AdrenoDriverManager.hasBuiltinAsset() devuelve
+      true y el launcher ofrece "Built-in DD-Turnip v0.9.1 (Adreno)".
+
+2.2 tools/build_android_so.sh
+    - ninja compila tambien hook_impl, main_hook, file_redirect_hook y
+      gsl_alloc_hook.
+    - La copia de libhook_impl.so, libmain_hook.so, libfile_redirect_hook.so
+      y libgsl_alloc_hook.so a jniLibs/arm64-v8a ahora falla con error si
+      alguna no se encuentra (antes se saltaba en silencio).
+
+2.3 android/app/build.gradle.kts
+    - versionCode 9 -> 10, versionName "0.2.6-perf.1" -> "0.2.6-perf.2".
+      El APK resultante es TheForest-Android-AOT-0.2.6-perf.2.apk.
+
+2.4 VERSIONES.txt
+    - Esta seccion.
+
+--- 3. COMO VERIFICAR ESTA VERSION ---------------------------------------------
+
+  1. El workflow AOT en verde y el APK contiene:
+       android/app/src/main/assets/adreno_builtin/libvulkan_freedreno.so
+       lib/arm64-v8a/libhook_impl.so
+       lib/arm64-v8a/libmain_hook.so
+       lib/arm64-v8a/libfile_redirect_hook.so
+       lib/arm64-v8a/libgsl_alloc_hook.so
+  2. En el launcher aparece "Built-in DD-Turnip v0.9.1 (Adreno)" en
+     Vulkan Driver; elegirlo y DXVK Backend = DXVK 2.6.9 (GPLALL).
+  3. En runtime.log debe aparecer Driver=... con el driver builtin/custom
+     (no "system") y DXVK 2.6.9 debe encontrar el adaptador Vulkan 1.3
+     (Turnip) y crear el dispositivo D3D11.
+  4. Medir fps en mundo abierto (ForestMain_v08) y revisar [prof]/[sys].
+
+--- 4. COMMITS DE ESTA VERSION -------------------------------------------------
+
+    fix(poco-x3-nfc): v0.2.6-perf.2 - empaquetar DD-Turnip y hooks de adrenotools (arreglo del arranque)
+        -> .github/workflows/aot-build.yml, tools/build_android_so.sh,
+           android/app/build.gradle.kts, VERSIONES.txt
+
+
+================================================================================
 [0.2.6-perf.1]  Optimizaciones moviles + build AOT en la nube
 ================================================================================
 
@@ -331,7 +413,9 @@ GPU en los sistemas que mas cuestan en el Poco X3 NFC:
 
 --- 6. PENDIENTE / SIGUIENTES PASOS --------------------------------------------
 
-  * Ejecutar el workflow AOT y medir fps reales en el Poco X3 NFC.
+  * Ejecutar el workflow AOT (v0.2.6-perf.2): verificar que el juego arranca
+    con Driver = Built-in DD-Turnip v0.9.1 + DXVK 2.6.9 y medir fps reales
+    en el Poco X3 NFC.
   * Con los datos de runtime.log decidir la siguiente ronda:
       - PGO (optimizacion guiada por perfil) sobre el codigo AOT.
       - Mover mas unidades calientes de -O2 a -O3 (HOT_O3_UNITS) o a -O0
@@ -347,9 +431,13 @@ GPU en los sistemas que mas cuestan en el Poco X3 NFC:
 ================================================================================
 HISTORIAL RESUMIDO
 ================================================================================
+  0.2.6-perf.2   2026-12-25   Arreglo del arranque: incluye el driver
+                              DD-Turnip v0.9.1 y los hooks de libadrenotools
+                              en el APK AOT (perf.1 se cerraba al pulsar PLAY
+                              por falta de driver Vulkan 1.3).
   0.2.6-perf.1   2026-12-25   Optimizaciones para Poco X3 NFC + build AOT en
-                              la nube (GitHub Actions). Pendiente de compilar
-                              y medir en dispositivo.
+                              la nube (GitHub Actions). Compilado; no arrancaba
+                              por el fallo de driver Vulkan corregido en perf.2.
   0.2.6          upstream     Release oficial Lazy JIT de XHYN-PH (punto de
                               partida de este fork).
 ================================================================================

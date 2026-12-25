@@ -53,6 +53,26 @@ jobs:
           ls -l "$GAME" "$GAME/TheForest_Data/Plugins"
           sha256sum "$GAME/TheForest.exe"
 
+      # The built-in DD-Turnip Vulkan driver (.so) is not tracked in git (binary asset);
+      # take the exact same file shipped in the official v0.2.6 Lazy APK and verify its hash.
+      - name: Fetch built-in DD-Turnip Vulkan driver
+        run: |
+          set -e
+          curl -fsSL --retry 3 -o /tmp/pp-lazy.apk \
+            https://github.com/XHYN-PH/project-peninsula/releases/download/v0.2.6/ProjectPeninsula-Android-Lazy-0.2.6.apk
+          python3 - <<'PY'
+          import hashlib, zipfile
+          want = "b6f8fa0959440be9a87bbdb9e358fbc819eefb8cb6344105aac1e21b1a461f50"
+          out = "android/app/src/main/assets/adreno_builtin/libvulkan_freedreno.so"
+          with zipfile.ZipFile("/tmp/pp-lazy.apk") as z:
+              data = z.read("assets/adreno_builtin/libvulkan_freedreno.so")
+          got = hashlib.sha256(data).hexdigest()
+          assert got == want, "unexpected libvulkan_freedreno.so sha256: %s" % got
+          open(out, "wb").write(data)
+          print("libvulkan_freedreno.so", len(data), got)
+          PY
+          rm -f /tmp/pp-lazy.apk
+
       - name: Restore release keystore (optional)
         env:
           KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
