@@ -176,6 +176,19 @@ GPU en los sistemas que mas cuestan en el Poco X3 NFC:
   Docker local.
 
 
+2.8 tools/fetch_deps.sh y DEVELOPMENT.md  (correccion durante la compilacion)
+---------------------------------------------------------------------------
+  * El repositorio Digger1955/dxvk-gplall fue renombrado a Digger1955/dxvk-all
+    y el tag v2.6.9 dejo de existir. tools/fetch_deps.sh fallaba en el paso
+    1/7 con "Remote branch v2.6.9 not found in upstream origin".
+  * Se actualiza la fuente a https://github.com/Digger1955/dxvk-all.git y el
+    tag a DXVK-GPLALL-2.6.9-1 (la etiqueta actual del mismo arbol 2.6.9).
+  * Verificado que gfx/dxvk/prepare_269.py aplica todos sus parches de texto
+    sobre ese arbol (56 shaders, sin errores de patrones).
+  * El directorio local sigue llamandose third_party/dxvk-gplall porque es
+    el que esperan tools/build.sh y gfx/dxvk/prepare_269.py.
+
+
 --- 3. QUE NO SE CAMBIO (Y POR QUE) --------------------------------------------
 
   * No se usa armv8.6-a+i8mm: el Snapdragon 732G solo soporta ARMv8.2-A con
@@ -239,6 +252,9 @@ GPU en los sistemas que mas cuestan en el Poco X3 NFC:
 
     ci(poco-x3-nfc): v0.2.6-perf.1 - workflow de compilacion AOT en la nube
         -> .github/workflows/aot-build.yml
+
+    fix(poco-x3-nfc): v0.2.6-perf.1 - fuente y tag de DXVK 2.6.9 actualizados
+        -> tools/fetch_deps.sh, DEVELOPMENT.md, VERSIONES.txt
 
 
 --- 6. PENDIENTE / SIGUIENTES PASOS --------------------------------------------

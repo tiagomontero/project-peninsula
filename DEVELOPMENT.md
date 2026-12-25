@@ -10,7 +10,7 @@ The Android host and compatibility runtime use SDL3 and a D3D11-to-Vulkan graphi
 
 The Forest uses a Unity 5.6.5p4 Win64 player with a native ARM64 Unity Mono bridge and FMOD audio. The AOT pipeline lifts the user-supplied executable and native plugins to C; the Lazy APK uses the on-device `tfjit` compiler. `runtime/src/mono_bridge.c` connects managed Unity calls to the runtime.
 
-`tools/fetch_deps.sh` selects SDL 3.2.12, `dxvk-native` `native-1.9.2b`, `dxvk-gplall` `v2.6.9`, Unity Mono and pcrecomp. See the script for exact revisions and local patches; the static AOT build checks the supplied PC binary hashes.
+`tools/fetch_deps.sh` selects SDL 3.2.12, `dxvk-native` `native-1.9.2b`, `dxvk-all` `DXVK-GPLALL-2.6.9-1`, Unity Mono and pcrecomp. See the script for exact revisions and local patches; the static AOT build checks the supplied PC binary hashes.
 
 ## Build
 

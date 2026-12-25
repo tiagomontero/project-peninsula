@@ -12,8 +12,10 @@ PCRECOMP_REPO=https://github.com/sp00nznet/pcrecomp.git
 PCRECOMP_COMMIT=d949cb87666a4384732d9509524cba0880b4d389
 DXVK_REPO=https://github.com/Joshua-Ashton/dxvk-native.git
 DXVK_TAG=native-1.9.2b
-DXVK269_REPO=https://github.com/Digger1955/dxvk-gplall.git
-DXVK269_TAG=v2.6.9
+# Digger1955/dxvk-gplall was renamed to dxvk-all and the old "v2.6.9" tag was
+# dropped; DXVK-GPLALL-2.6.9-1 is the current tag of the same 2.6.9 tree.
+DXVK269_REPO=https://github.com/Digger1955/dxvk-all.git
+DXVK269_TAG=DXVK-GPLALL-2.6.9-1
 MONO_REPO=https://github.com/Unity-Technologies/mono.git
 MONO_COMMIT=1a11b91fe95a72b1d5e169b1c2596489ca8c8b34
 ADRENOTOOLS_REPO=https://github.com/bylaws/libadrenotools.git
