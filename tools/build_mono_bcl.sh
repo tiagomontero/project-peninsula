@@ -23,8 +23,21 @@ make -C "$SRC/mcs/build" MONO_VERSION=4.8.0
 ASSEMBLIES="corlib System System.XML Mono.Security System.Configuration System.Core System.Security System.Transactions Mono.Data.Tds System.EnterpriseServices System.Numerics System.Xml.Linq Mono.Posix"
 DLLS="mscorlib.dll System.dll System.Xml.dll Mono.Security.dll System.Configuration.dll System.Core.dll System.Security.dll System.Transactions.dll Mono.Data.Tds.dll System.EnterpriseServices.dll System.Numerics.dll System.Xml.Linq.dll Mono.Posix.dll"
 
+# The BCL is cross-built with the system Mono toolchain (mono-devel):
+#  - MCS / BOOTSTRAP_MCS=mcs: use the installed C# compiler instead of the
+#    in-tree compiler that only a full `make -C mcs` bootstrap would produce.
+#  - SN="sn -q": sign with the installed `sn` tool instead of
+#    class/lib/build/sn.exe (which does not exist in a clean checkout).
+#  - STRING_REPLACER=true: skip the post-compile cil-stringreplacer.exe pass
+#    (also not present in a clean checkout; keeps English resource strings).
+if ! command -v sn >/dev/null 2>&1 || ! command -v mcs >/dev/null 2>&1; then
+  echo "ERROR: 'sn' and 'mcs' are required (install mono-devel)" >&2
+  exit 1
+fi
+
 for dir in $ASSEMBLIES; do
-  make -C "$SRC/mcs/class/$dir" PROFILE=net_4_x RUNTIME=mono MCS=mcs RESGEN=true CIL_STRINGREPLACER=true
+  make -C "$SRC/mcs/class/$dir" PROFILE=net_4_x RUNTIME=mono \
+    MCS=mcs BOOTSTRAP_MCS=mcs SN="sn -q" RESGEN=true STRING_REPLACER=true
 done
 
 for dll in $DLLS; do

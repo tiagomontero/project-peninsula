@@ -201,6 +201,24 @@ GPU en los sistemas que mas cuestan en el Poco X3 NFC:
     ensamblados.
 
 
+2.10 tools/build_mono_bcl.sh y docker/Dockerfile  (correccion durante la compilacion)
+------------------------------------------------------------------------------------
+  * Segundo fallo del build de BCL: mcs/class/corlib necesitaba
+    class/lib/build/sn.exe y el compilador interno
+    class/lib/build/mcs.exe, que solo existen si antes se ejecuta el
+    bootstrap completo de mcs (make -C mcs). El script original asumia que
+    ya estaban.
+  * Solucion sin bootstrap completo: usar el toolchain Mono del sistema
+    (paquete Debian mono-devel en docker/Dockerfile, que sustituye a
+    mono-mcs y aporta mono, mcs, sn y Mono.Security):
+      - MCS=mcs y BOOTSTRAP_MCS=mcs -> compila las BCL con el mcs instalado.
+      - SN="sn -q" -> firma con /usr/bin/sn en vez de class/lib/build/sn.exe.
+      - STRING_REPLACER=true -> omite cil-stringreplacer.exe (tampoco existe
+        en un checkout limpio).
+  * Se mantiene RESGEN=true y la generacion previa de mcs/build/common/Consts.cs
+    y mcs/build/deps del apartado 2.9.
+
+
 --- 3. QUE NO SE CAMBIO (Y POR QUE) --------------------------------------------
 
   * No se usa armv8.6-a+i8mm: el Snapdragon 732G solo soporta ARMv8.2-A con
@@ -270,6 +288,9 @@ GPU en los sistemas que mas cuestan en el Poco X3 NFC:
 
     fix(poco-x3-nfc): v0.2.6-perf.1 - preparar mcs/build (deps y Consts.cs)
         -> tools/build_mono_bcl.sh, VERSIONES.txt
+
+    fix(poco-x3-nfc): v0.2.6-perf.1 - BCL con toolchain Mono del sistema (mcs y sn)
+        -> tools/build_mono_bcl.sh, docker/Dockerfile, VERSIONES.txt
 
 
 --- 6. PENDIENTE / SIGUIENTES PASOS --------------------------------------------
