@@ -233,6 +233,22 @@ GPU en los sistemas que mas cuestan en el Poco X3 NFC:
     resuelven las propias reglas de los Makefiles de Mono.
 
 
+2.12 tools/build_mono_bcl.sh  (correccion durante la compilacion)
+---------------------------------------------------------------
+  * System.Xml.Linq fallaba con "Metadata file class/lib/net_4_x/
+    System.Runtime.Serialization.dll could not be found": en el perfil net_4_x
+    System.Xml.Linq referencia System.Runtime.Serialization (y System.Data,
+    System.Core, System.Xml).
+  * System.Runtime.Serialization necesita ademas System.ServiceModel.Internals
+    y SMDiagnostics; ambos a su vez usan System.Core, System.Xml y
+    System.Configuration. System.Data ya necesita System.EnterpriseServices,
+    Mono.Data.Tds, System.Transactions y System.Numerics.
+  * Se amplian ASSEMBLIES y DLLS con 4 ensamblados nuevos en el orden de
+    net_4_x_dirs: System.Data, System.ServiceModel.Internals, SMDiagnostics,
+    System.Runtime.Serialization (antes de System.Xml.Linq). Se copian tambien
+    a build/mono-bcl y android/app/src/main/assets/mono_bcl (17 DLLs en total).
+
+
 --- 3. QUE NO SE CAMBIO (Y POR QUE) --------------------------------------------
 
   * No se usa armv8.6-a+i8mm: el Snapdragon 732G solo soporta ARMv8.2-A con
@@ -307,6 +323,9 @@ GPU en los sistemas que mas cuestan en el Poco X3 NFC:
         -> tools/build_mono_bcl.sh, docker/Dockerfile, VERSIONES.txt
 
     fix(poco-x3-nfc): v0.2.6-perf.1 - orden de compilacion de BCL (Mono.Posix antes de System.Core)
+        -> tools/build_mono_bcl.sh, VERSIONES.txt
+
+    fix(poco-x3-nfc): v0.2.6-perf.1 - BCL: System.Runtime.Serialization y dependencias para System.Xml.Linq
         -> tools/build_mono_bcl.sh, VERSIONES.txt
 
 

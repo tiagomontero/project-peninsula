@@ -23,8 +23,10 @@ make -C "$SRC/mcs/build" MONO_VERSION=4.8.0
 # Build order follows Mono's mcs/class/Makefile net_4_x_dirs: Mono.Posix must
 # exist before System.Core (its net_4_x build references Mono.Posix.dll) and
 # System.XML depends on System.Configuration/System.Security.
-ASSEMBLIES="corlib Mono.Security System System.XML Mono.Posix System.Core System.Security System.Configuration System.Transactions Mono.Data.Tds System.EnterpriseServices System.Numerics System.Xml.Linq"
-DLLS="mscorlib.dll System.dll System.Xml.dll Mono.Security.dll System.Configuration.dll System.Core.dll System.Security.dll System.Transactions.dll Mono.Data.Tds.dll System.EnterpriseServices.dll System.Numerics.dll System.Xml.Linq.dll Mono.Posix.dll"
+# System.Xml.Linq (net_4_x) additionally references System.Runtime.Serialization,
+# which needs System.Data, System.ServiceModel.Internals and SMDiagnostics.
+ASSEMBLIES="corlib Mono.Security System System.XML Mono.Posix System.Core System.Security System.Configuration System.Transactions Mono.Data.Tds System.EnterpriseServices System.Numerics System.Data System.ServiceModel.Internals SMDiagnostics System.Runtime.Serialization System.Xml.Linq"
+DLLS="mscorlib.dll System.dll System.Xml.dll Mono.Security.dll System.Configuration.dll System.Core.dll System.Security.dll System.Transactions.dll Mono.Data.Tds.dll System.EnterpriseServices.dll System.Numerics.dll System.Data.dll System.ServiceModel.Internals.dll SMDiagnostics.dll System.Runtime.Serialization.dll System.Xml.Linq.dll Mono.Posix.dll"
 
 # The BCL is cross-built with the system Mono toolchain (mono-devel):
 #  - MCS / BOOTSTRAP_MCS=mcs: use the installed C# compiler instead of the
