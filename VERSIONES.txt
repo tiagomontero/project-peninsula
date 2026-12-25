@@ -1,0 +1,267 @@
+================================================================================
+PROJECT PENINSULA - THE FOREST (ANDROID ARM64)
+REGISTRO DETALLADO DE VERSIONES DEL FORK "PERF" (POCO X3 NFC)
+================================================================================
+
+Base upstream : XHYN-PH/project-peninsula, rama main, commit d4df1bf (v0.2.6, Lazy JIT)
+Fork          : tiagomontero/project-peninsula
+Rama de trabajo: perf/poco-x3-nfc
+Dispositivo   : Xiaomi Poco X3 NFC (codename surya)
+SoC           : Qualcomm Snapdragon 732G (SM7150-AC), 8 nucleos:
+                4x Cortex-A76 @ 2.3 GHz (gold) + 4x Cortex-A55 @ 1.8 GHz (silver)
+GPU           : Adreno 618 (OpenGL ES 3.2 / Vulkan 1.1)
+ISA           : ARMv8.2-A + dotprod + fp16 (NO tiene i8mm / ARMv8.6)
+RAM           : 6 GB LPDDR4X
+Pantalla      : 2400 x 1080 (20:9)
+Sistema       : Android (minSdk 29 / targetSdk 35 en la app)
+
+Nota de nomenclatura:
+  Cada version del fork se numera <version-base>-perf.<n>, por ejemplo
+  0.2.6-perf.1. La version se refleja en tres sitios: versionName/versionCode
+  en android/app/build.gradle.kts, el mensaje del commit y este archivo.
+
+
+================================================================================
+[0.2.6-perf.1]  Optimizaciones moviles + build AOT en la nube
+================================================================================
+
+FECHA            : 2026-12-25
+BASE             : 0.2.6 (Lazy JIT) de XHYN-PH
+versionCode      : 8 -> 9
+versionName      : "0.2.6" -> "0.2.6-perf.1"
+OBJETIVO         : Subir el rendimiento en el Poco X3 NFC, que con la app
+                   Lazy JIT 0.2.6 rinde 10-15 fps en el mundo abierto.
+
+--- 1. CONTEXTO: POR QUE 10-15 FPS -------------------------------------------
+
+La release oficial 0.2.6 de Project Peninsula es la edicion "Clean-Room Lazy
+JIT": no incluye codigo del juego, sino un motor JIT (Cranelift, Rust) que
+traduce las funciones x86-64 del TheForest.exe del usuario a ARM64 a medida
+que se ejecutan en el movil. Ese enfoque permite distribuir un APK pequeno
+(~14 MB) sin archivos del juego, pero:
+
+  * El codigo traducido por el JIT se compila en el dispositivo con menos
+    optimizaciones que el build AOT (que se compila en PC con clang -O2/-O3
+    y LTO).
+  * La primera ejecucion (y las cache miss) compilan funciones en el movil,
+    anadiendo tirones y consumo de CPU.
+  * El juego sigue dibujando a 720p por defecto (1280x720) y reserva memoria
+    de forma mas agresiva que un preset de gama media.
+
+El repositorio incluye un pipeline de compilacion "AOT" (tools/build.sh)
+que recompila estaticamente los 5 modulos PE del juego (TheForest.exe,
+fmod.dll, fmodstudio.dll, CSteamworks.dll, UnityImageNativePlugin.dll) a C
+y luego a ARM64 nativo con clang, usando los archivos del PC del usuario
+(solo se usan en local; no se suben al repositorio). Los hashes SHA-256 de
+TheForest.exe y los 4 DLLs del usuario coinciden exactamente con los que
+espera tools/build.sh, por lo que el build AOT es valido sin FORCE=1.
+
+Esta version combina:
+  (a) Ajustes de rendimiento en el lado Android (preset grafico, resolucion,
+      hilos de CPU, DXVK, limpieza de heap, una unidad mas a -O3).
+  (b) Un workflow de GitHub Actions para compilar el APK AOT en la nube sin
+      necesitar Docker/WSL/BIOS en el PC local.
+
+
+--- 2. CAMBIOS ARCHIVO POR ARCHIVO ---------------------------------------------
+
+2.1 android/app/src/main/java/ch/plum/theforest/QualityPreset.java
+---------------------------------------------------------------------
+Es el preset grafico movil que se aplica en registry.dat (claves
+"hkcu\\software\\sks\\theforest" / Quality_v016_*). Reduce la carga de CPU y
+GPU en los sistemas que mas cuestan en el Poco X3 NFC:
+
+  Clave                                  Antes    Despues   Motivo
+  -------------------------------------  -------  --------  -----------------------
+  Quality_v016_GrassDistance             30.0     18.0     Menos radio de hierba
+                                                           (un 40% menos) -> menos
+                                                           draw calls y trabajo
+                                                           de CPU/GPU en cada
+                                                           frame.
+  Quality_v016_GrassDensity              0.15     0.08     Casi la mitad de
+                                                           densidad de hierba.
+  Quality_v016_LightDistance             40.0     26.0     Menos luces dinamicas
+                                                           por frame.
+  Quality_v016_LightmapResolution        512      256      Lightmaps a la mitad
+                                                           de resolucion: menos
+                                                           memoria y muestreo.
+  Quality_v016_LightmapUpdateInterval    4        8        Los lightmaps se
+    Frames                                                 actualizan la mitad
+                                                           de veces.
+
+  Migracion: la marca de "preset ya aplicado" pasa de
+  "mobile_preset_v020_applied" a "mobile_preset_v030_applied".
+  ensureDefault() vuelve a aplicar el preset una vez al actualizar, porque
+  la marca nueva no existe todavia. Despues, si el jugador cambia algo en
+  OPTIONS -> GRAPHICS, se respeta (hasSaved && migrated -> return).
+
+2.2 android/app/src/main/java/ch/plum/theforest/Launcher.java
+--------------------------------------------------------------
+  * Auto-seleccion de resolucion la primera vez (cuando PREF_RES_PRESET no
+    existe en SharedPreferences):
+      - Detecta la GPU con AdrenoDriverManager.detectGpuRenderer(this).
+      - Si el nombre coincide con la expresion regular
+        .*adreno.*\b[56]\d\d.*  (Adreno 5xx o 6xx, como el Adreno 618),
+        guarda RES_540P; en cualquier otra GPU guarda RES_720P.
+      - En 540p, ForestActivity limita la anchura a 960 px, lo que a 20:9 da
+        960 x 432 (~0.41 MP) frente a 1280 x 720 (~0.92 MP): un 55% menos de
+        pixeles que sombrear. El usuario puede cambiarlo manualmente en el
+        launcher (540p/640p/720p/900p/1080p/nativo) y su eleccion se respeta.
+  * Hilos de CPU por defecto: el spinner usaba CPU_WORKERS_MAX ("6"); ahora
+    usa CPU_WORKERS_COOL ("4"). 4 hilos (los 4 Cortex-A76) evitan que el
+    planificador de Android reparta trabajo entre nucleos big y LITTLE y
+    reduce el coste de sincronizacion (experiencia previa del proyecto:
+    ReleaseSemaphore 19.1% -> 3.4% y menos tiempo de kernel). El valor
+    "6" sigue disponible en el desplegable.
+
+2.3 android/app/src/main/java/ch/plum/theforest/ForestActivity.java
+-------------------------------------------------------------------
+  * El valor por defecto de cpuWorkers al lanzar el juego pasa de
+    Launcher.CPU_WORKERS_MAX a Launcher.CPU_WORKERS_COOL, para que el
+    default de Java y el del spinner del launcher coincidan (W64_NCPU=4).
+
+2.4 android/native/android_main.c
+---------------------------------
+  * heap_trim(): el intervalo de limpieza de memoria de Mono/boehm pasa de
+    300000 ms (5 min) a 60000 ms (1 min). En un movil de 6 GB, liberar
+    antes la memoria muerta reduce la presion del sistema y la probabilidad
+    de que Android mate o ralentice la app en sesiones largas.
+  * DXVK: se anade la linea
+        d3d11.cachedDynamicResources = "c"
+    al dxvk.conf que la app escribe. Indica a DXVK que cachee los buffers
+    dinamicos de constantes (cbuffers), reduciendo asignaciones/mapeos por
+    frame. Es una opcion conservadora pensada para drivers Adreno moviles.
+
+2.5 android/native/CMakeLists.txt
+---------------------------------
+  * HOT_O3_UNITS (unidades que se compilan con -O3 en lugar de -O2) anade
+    TheForest/recomp_funcs_0056. Es una unidad caliente del codigo
+    recompilado; -O3 puede mejorar bucles y vectorizacion. Solo afecta al
+    build AOT (en Lazy JIT no existen estas unidades).
+
+2.6 android/app/build.gradle.kts
+--------------------------------
+  * versionCode 8 -> 9 y versionName "0.2.6" -> "0.2.6-perf.1".
+  * Consecuencia: el APK AOT se llama
+    out/TheForest-Android-AOT-0.2.6-perf.1.apk y el launcher muestra la
+    version nueva; ademas permite instalar como actualizacion si la firma
+    coincide.
+
+2.7 .github/workflows/aot-build.yml  (archivo nuevo, solo en el fork)
+--------------------------------------------------------------------
+  Workflow manual (workflow_dispatch) que compila el APK AOT en GitHub
+  Actions (Ubuntu, 4 CPU / 16 GB, limite 350 min):
+    1. actions/checkout@v4 del codigo de la rama.
+    2. Libera disco borrando SDKs/herramientas preinstaladas que no se usan.
+    3. Descarga desde un repositorio PRIVADO del usuario (secretos
+       FILES_TOKEN y FILES_REPO) los 5 archivos del juego y los coloca en
+       /tmp/game con la estructura que espera tools/build.sh
+       (TheForest.exe + TheForest_Data/Plugins/*.dll). El token solo
+       necesita permiso Contents: Read-only sobre ese repo privado.
+    4. (Opcional) Restaura work/release.keystore desde el secreto
+       RELEASE_KEYSTORE_B64 para mantener la misma firma entre builds.
+    5. Construye la imagen Docker del repo (docker build -t theforest-build
+       docker) con Debian bookworm, NDK 27.3.13750724, CMake 3.31.6, Rust,
+       Mono y dependencias del lifter.
+    6. Ejecuta el mismo pipeline que en local:
+         docker run --rm -v "$PWD:/w" -v "/tmp/game:/game:ro" -w /w
+                    -e JOBS=4 theforest-build sh tools/build.sh /game
+       JOBS=4 para no agotar los 16 GB de RAM con LTO.
+    7. Sube el APK como artefacto "TheForest-Android-AOT".
+
+  Por que en la nube: el PC del usuario es un i7-3770 con Windows 10 IoT
+  Enterprise LTSC 2021 y 8 GB de RAM, con la virtualizacion VT-x desactivada
+  en BIOS, sin WSL2 ni Docker operativo. Docker Desktop fallo con codigo de
+  salida 5 (requiere elevacion y VT-x). GitHub Actions evita tocar BIOS y
+  Docker local.
+
+
+--- 3. QUE NO SE CAMBIO (Y POR QUE) --------------------------------------------
+
+  * No se usa armv8.6-a+i8mm: el Snapdragon 732G solo soporta ARMv8.2-A con
+    dotprod y fp16; i8mm provocaria SIGILL (instruccion ilegal).
+  * No se toca el tick de audio de wasapi.c (5 ms): cambiarlo
+    desincronizaria el reloj del mixer; la ganancia seria minima.
+  * No se cambia GUEST_OPT por defecto (-O2;-march=armv8.2-a): se mantiene
+    la configuracion validada del proyecto para el build AOT.
+  * Los archivos del juego NO forman parte del repositorio: solo viajan al
+    runner desde el repo privado del usuario mediante secrets.
+
+
+--- 4. COMO VERIFICAR ESTA VERSION ---------------------------------------------
+
+  1. Que compila y que version genera:
+       - El workflow debe terminar en verde y producir
+         TheForest-Android-AOT-0.2.6-perf.1.apk.
+       - El launcher debe mostrar 0.2.6-perf.1.
+  2. Que se aplican los ajustes:
+       - En el launcher: resolucion 540p preseleccionada, CPU 4 hilos.
+       - En runtime.log / logcat (TAG "TheForest") debe aparecer
+         "Applied crisp mobile graphics preset (...)" la primera vez.
+  3. Rendimiento: anotar fps en mundo abierto (ForestMain_v08) a 540p/4
+     hilos y comparar con los 10-15 fps de la app Lazy JIT. Revisar
+     [prof]/[sys] en runtime.log si aparece la linea de perfilado.
+  4. Estabilidad: probar 10-15 min, abrir opciones, pausar/reanudar y
+     confirmar que no hay cierres ni caidas de audio.
+
+  Senal de que algo no se aplico:
+    - Sigue en 720p: revisar que las preferencias no tuvieran ya
+      res_preset guardado de una instalacion anterior (desinstalar limpia
+      SharedPreferences) o elegir 540p a mano.
+    - No aparece el mensaje del preset: el registry.dat del usuario ya
+      tenia hasSaved y migrated=true con la clave nueva.
+
+  Nota de firma: el APK AOT se firma con work/release.keystore, que en
+  Actions se genera nuevo si no se define RELEASE_KEYSTORE_B64. La app
+  Lazy JIT instalada tiene otra firma, asi que hay que DESINSTALARLA antes
+  de instalar el APK AOT (se pierden los datos importados; volver a
+  importar los archivos del juego con el importador de la app).
+
+  Rollback:
+    - En git: revertir el commit correspondiente con git revert <hash>.
+    - En el movil: reinstalar la release oficial Lazy JIT 0.2.6 desde
+      GitHub Releases de XHYN-PH/project-peninsula.
+
+
+--- 5. ESTRUCTURA DE COMMITS DE ESTA VERSION -----------------------------------
+
+  Los cambios de 0.2.6-perf.1 se separan en commits con la version en el
+  mensaje para que el historial sea legible y el PR al upstream pueda
+  incluir solo lo que interese:
+
+    perf(poco-x3-nfc): v0.2.6-perf.1 - preset movil, 540p Adreno, 4 hilos,
+                       heap_trim, DXVK y unidad 0056 en -O3
+        -> QualityPreset.java, Launcher.java, ForestActivity.java,
+           android_main.c, CMakeLists.txt, build.gradle.kts
+
+    docs(poco-x3-nfc): v0.2.6-perf.1 - registro detallado de la version
+        -> VERSIONES.txt
+
+    ci(poco-x3-nfc): v0.2.6-perf.1 - workflow de compilacion AOT en la nube
+        -> .github/workflows/aot-build.yml
+
+
+--- 6. PENDIENTE / SIGUIENTES PASOS --------------------------------------------
+
+  * Ejecutar el workflow AOT y medir fps reales en el Poco X3 NFC.
+  * Con los datos de runtime.log decidir la siguiente ronda:
+      - PGO (optimizacion guiada por perfil) sobre el codigo AOT.
+      - Mover mas unidades calientes de -O2 a -O3 (HOT_O3_UNITS) o a -O0
+        segun perfil.
+      - Probar en el launcher DXVK 2.6.9, shaders FP16 y Adreno Turbo.
+      - Mods de assets del juego: reducir/eliminar sombras y densidad de
+        hojas de los arboles (afecta a CPU/GPU y memoria).
+  * Abrir Pull Request hacia XHYN-PH/project-peninsula con los cambios de
+    rendimiento (idealmente sin el workflow, que es especifico de este
+    fork y depende de secretos del usuario).
+
+
+================================================================================
+HISTORIAL RESUMIDO
+================================================================================
+  0.2.6-perf.1   2026-12-25   Optimizaciones para Poco X3 NFC + build AOT en
+                              la nube (GitHub Actions). Pendiente de compilar
+                              y medir en dispositivo.
+  0.2.6          upstream     Release oficial Lazy JIT de XHYN-PH (punto de
+                              partida de este fork).
+================================================================================
