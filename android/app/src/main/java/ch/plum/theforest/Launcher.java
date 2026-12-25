@@ -263,6 +263,12 @@ public class Launcher extends Activity {
         col.addView(row);
 
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (!prefs.contains(PREF_RES_PRESET)) {
+            // Low-end Adreno (5xx/6xx) default to 540p; newer Adrenos keep 720p.
+            String gpu = AdrenoDriverManager.detectGpuRenderer(this);
+            boolean lowAdreno = gpu != null && gpu.toLowerCase(Locale.ROOT).matches(".*adreno.*\\b[56]\\d\\d.*");
+            prefs.edit().putString(PREF_RES_PRESET, lowAdreno ? RES_540P : RES_720P).apply();
+        }
 
         TextView dispLabel = new TextView(this);
         dispLabel.setText(R.string.disp_label);
@@ -509,7 +515,7 @@ public class Launcher extends Activity {
                 Arrays.asList(getString(R.string.cpu_workers_6), getString(R.string.cpu_workers_4)));
         cpuAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         cpuSpinner.setAdapter(cpuAdapter);
-        String curCpu = prefs.getString(PREF_CPU_WORKERS, CPU_WORKERS_MAX);
+        String curCpu = prefs.getString(PREF_CPU_WORKERS, CPU_WORKERS_COOL);
         cpuSpinner.setSelection(CPU_WORKERS_COOL.equals(curCpu) ? 1 : 0, false);
         cpuSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {

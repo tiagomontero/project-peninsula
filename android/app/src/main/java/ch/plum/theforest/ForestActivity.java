@@ -261,7 +261,7 @@ public class ForestActivity extends SDLActivity {
         boolean fp16Frag = prefs.getBoolean(Launcher.PREF_FP16_FRAG, false);
         float casSharpen = prefs.getFloat(Launcher.PREF_CAS_SHARPEN, 0.0f);
         String dxvkThreads = prefs.getString(Launcher.PREF_DXVK_THREADS, Launcher.DXVK_THREADS_DEFAULT);
-        String cpuWorkers = prefs.getString(Launcher.PREF_CPU_WORKERS, Launcher.CPU_WORKERS_MAX);
+        String cpuWorkers = prefs.getString(Launcher.PREF_CPU_WORKERS, Launcher.CPU_WORKERS_COOL);
         String fpsCap = prefs.getString(Launcher.PREF_FPS_CAP, Launcher.FPS_CAP_60);
         String dxvkVer = prefs.getString(Launcher.PREF_DXVK_VER, Launcher.DXVK_VER_192);
         String dxvkAsync = prefs.getString(Launcher.PREF_DXVK_ASYNC, Launcher.DXVK_ASYNC_GPL);

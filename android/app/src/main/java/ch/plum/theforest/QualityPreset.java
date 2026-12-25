@@ -25,7 +25,7 @@ import java.util.Map;
 final class QualityPreset {
     private static final String TAG = "TheForest";
     private static final String KEY = "hkcu\\software\\sks\\theforest";
-    private static final String PREF_MIGRATED_V020 = "mobile_preset_v020_applied";
+    private static final String PREF_MIGRATED_V030 = "mobile_preset_v030_applied";
     private static final String SAVED_NAME = "Quality_v016_Saved_h1580554892";
     private static final int REG_DWORD = 4;
 
@@ -73,8 +73,8 @@ final class QualityPreset {
         putInt(m, "Quality_v016_FarShadowMode", 1);              // Off
         putInt(m, "Quality_v016_DrawDistance", 5);               // UltraLow
         putInt(m, "Quality_v016_GrassMode", 0);                  // CPU
-        putDouble(m, "Quality_v016_GrassDistance", 30.0);
-        putDouble(m, "Quality_v016_GrassDensity", 0.15);
+        putDouble(m, "Quality_v016_GrassDistance", 18.0);
+        putDouble(m, "Quality_v016_GrassDensity", 0.08);
         putInt(m, "Quality_v016_SSAOType", 0);
         putInt(m, "Quality_v016_SSAO", 3);                       // Off
         putInt(m, "Quality_v016_SEBloom", 1);                    // None
@@ -87,9 +87,9 @@ final class QualityPreset {
         putInt(m, "Quality_v016_VolumetricsType", 0);
         putInt(m, "Quality_v016_PostEffectsSystem", 1);
         putInt(m, "Quality_v016_Caustics", 1);                   // Off
-        putInt(m, "Quality_v016_LightmapResolution", 512);
-        putDouble(m, "Quality_v016_LightDistance", 40.0);
-        putInt(m, "Quality_v016_LightmapUpdateIntervalFrames", 4);
+        putInt(m, "Quality_v016_LightmapResolution", 256);
+        putDouble(m, "Quality_v016_LightDistance", 26.0);
+        putInt(m, "Quality_v016_LightmapUpdateIntervalFrames", 8);
         putInt(m, "Quality_v016_ScatterResolution", 3);
         putInt(m, "Quality_v016_ScatterSamplingQuality", 0);
         putInt(m, "Quality_v016_TerrainQuality", 2);             // Simple
@@ -116,7 +116,7 @@ final class QualityPreset {
     static void ensureDefault(Context ctx, File userDir) {
         File reg = new File(userDir, "registry.dat");
         SharedPreferences prefs = ctx.getSharedPreferences(Launcher.PREFS, Context.MODE_PRIVATE);
-        boolean migrated = prefs.getBoolean(PREF_MIGRATED_V020, false);
+        boolean migrated = prefs.getBoolean(PREF_MIGRATED_V030, false);
         List<Entry> existing = readRegistry(reg);
         boolean hasSaved = false;
         for (Entry e : existing) {
@@ -127,7 +127,7 @@ final class QualityPreset {
         }
         if (hasSaved && migrated) return;
         if (applyMobilePreset(userDir, existing)) {
-            prefs.edit().putBoolean(PREF_MIGRATED_V020, true).apply();
+            prefs.edit().putBoolean(PREF_MIGRATED_V030, true).apply();
             Log.i(TAG, "Applied crisp mobile graphics preset (hasSaved=" + hasSaved + ", migrated=" + migrated + ")");
         }
     }

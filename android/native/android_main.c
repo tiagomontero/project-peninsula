@@ -855,6 +855,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
                 "d3d11.relaxedBarriers = %s\n"
                 "d3d11.invariantPosition = %s\n"
                 "d3d11.floatControls = False\n"
+                "d3d11.cachedDynamicResources = \"c\"\n"
                 "dxgi.maxFrameLatency = %d\n",
                 tbdr_safe ? "False" : "True",
                 tbdr_safe ? "True" : "False",
@@ -944,7 +945,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
         int got = SDL_WaitEventTimeout(&e, wait_ms);
         uint64_t now = w64_now_ns();
         uint64_t now_m = mono_ms();
-        if (now_m - last_trim_ms >= 300000ull) {
+        if (now_m - last_trim_ms >= 60000ull) {
             last_trim_ms = now_m;
             heap_trim();
         }

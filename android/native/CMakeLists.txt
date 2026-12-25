@@ -66,7 +66,7 @@ else()
   set(HOT_O3_UNITS
       TheForest/recomp_funcs_0010 TheForest/recomp_funcs_0017 TheForest/recomp_funcs_0025
       TheForest/recomp_funcs_0028 TheForest/recomp_funcs_0036 TheForest/recomp_funcs_0040
-      TheForest/recomp_funcs_0052 TheForest/recomp_funcs_0057 TheForest/recomp_funcs_0074
+      TheForest/recomp_funcs_0052 TheForest/recomp_funcs_0056 TheForest/recomp_funcs_0057 TheForest/recomp_funcs_0074
       TheForest/recomp_funcs_0076 fmod/recomp_funcs_0000 fmod/recomp_funcs_0001 fmod/recomp_funcs_0002)
   foreach(u ${HOT_O3_UNITS})
     if(EXISTS "${GEN_DIR}/${u}.c")
