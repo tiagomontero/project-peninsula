@@ -189,6 +189,18 @@ GPU en los sistemas que mas cuestan en el Poco X3 NFC:
     el que esperan tools/build.sh y gfx/dxvk/prepare_269.py.
 
 
+2.9 tools/build_mono_bcl.sh  (correccion durante la compilacion)
+---------------------------------------------------------------
+  * Al compilar las BCL de Mono en un arbol limpio, gensources.sh fallaba con
+    "cannot create ../../build/deps/...: Directory nonexistent" porque la regla
+    de los *test response* escribe en mcs/build/deps antes de que exista, y
+    mcs/build/common/Consts.cs (incluido por corlib.dll.sources) solo se genera
+    al ejecutar make en mcs/build.
+  * El script ahora crea mcs/build/deps y ejecuta
+    make -C third_party/mono/mcs/build MONO_VERSION=4.8.0 antes del bucle de
+    ensamblados.
+
+
 --- 3. QUE NO SE CAMBIO (Y POR QUE) --------------------------------------------
 
   * No se usa armv8.6-a+i8mm: el Snapdragon 732G solo soporta ARMv8.2-A con
@@ -255,6 +267,9 @@ GPU en los sistemas que mas cuestan en el Poco X3 NFC:
 
     fix(poco-x3-nfc): v0.2.6-perf.1 - fuente y tag de DXVK 2.6.9 actualizados
         -> tools/fetch_deps.sh, DEVELOPMENT.md, VERSIONES.txt
+
+    fix(poco-x3-nfc): v0.2.6-perf.1 - preparar mcs/build (deps y Consts.cs)
+        -> tools/build_mono_bcl.sh, VERSIONES.txt
 
 
 --- 6. PENDIENTE / SIGUIENTES PASOS --------------------------------------------

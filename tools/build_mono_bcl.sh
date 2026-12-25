@@ -13,6 +13,13 @@ fi
 
 mkdir -p "$DST" "$ASSETS"
 
+# In-tree mcs helpers needed by the BCL build:
+#  - common/Consts.cs is generated from Consts.cs.in (corlib.sources includes it)
+#  - build/deps must exist before gensources.sh runs for the *test* response
+#    files (those rules do not depend on the deps/.stamp target)
+mkdir -p "$SRC/mcs/build/deps"
+make -C "$SRC/mcs/build" MONO_VERSION=4.8.0
+
 ASSEMBLIES="corlib System System.XML Mono.Security System.Configuration System.Core System.Security System.Transactions Mono.Data.Tds System.EnterpriseServices System.Numerics System.Xml.Linq Mono.Posix"
 DLLS="mscorlib.dll System.dll System.Xml.dll Mono.Security.dll System.Configuration.dll System.Core.dll System.Security.dll System.Transactions.dll Mono.Data.Tds.dll System.EnterpriseServices.dll System.Numerics.dll System.Xml.Linq.dll Mono.Posix.dll"
 
