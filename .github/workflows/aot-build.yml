@@ -1,0 +1,86 @@
+name: AOT APK Build
+
+# Cloud build of the static-recompilation (AOT) APK.
+# Needs two repository secrets (Settings -> Secrets and variables -> Actions):
+#   FILES_TOKEN : fine-grained PAT with read-only "Contents" access to your PRIVATE game-files repo
+#   FILES_REPO  : owner/name of that private repo, e.g. "Tiago/the-forest-files"
+# Put these 5 files at the ROOT of the private repo (default branch):
+#   TheForest.exe, fmod.dll, fmodstudio.dll, CSteamworks.dll, UnityImageNativePlugin.dll
+# (the workflow recreates TheForest_Data/Plugins/ itself)
+# Optional secret:
+#   RELEASE_KEYSTORE_B64 : base64 of work/release.keystore to keep the same signing key between builds
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/share/swift /opt/ghc /opt/hostedtoolcache \
+                      /usr/local/lib/android /usr/local/.ghcup /opt/android-sdk /usr/local/share/chromium
+          df -h
+
+      - name: Fetch game files from private repo
+        env:
+          FILES_TOKEN: ${{ secrets.FILES_TOKEN }}
+          FILES_REPO: ${{ secrets.FILES_REPO }}
+        run: |
+          set -e
+          [ -n "$FILES_TOKEN" ] || { echo "Missing secret FILES_TOKEN"; exit 1; }
+          [ -n "$FILES_REPO" ]  || { echo "Missing secret FILES_REPO"; exit 1; }
+          GAME=/tmp/game
+          rm -rf "$GAME"; mkdir -p "$GAME"
+          get() { # <path-in-repo> <dest>
+            mkdir -p "$(dirname "$2")"
+            curl -fsSL --retry 3 \
+              -H "Authorization: Bearer $FILES_TOKEN" \
+              -H "Accept: application/vnd.github.raw" \
+              "https://api.github.com/repos/$FILES_REPO/contents/$1" -o "$2"
+          }
+          P="$GAME/TheForest_Data/Plugins"
+          get "TheForest.exe"               "$GAME/TheForest.exe"
+          get "fmod.dll"                    "$P/fmod.dll"
+          get "fmodstudio.dll"              "$P/fmodstudio.dll"
+          get "CSteamworks.dll"             "$P/CSteamworks.dll"
+          get "UnityImageNativePlugin.dll"  "$P/UnityImageNativePlugin.dll"
+          ls -l "$GAME" "$GAME/TheForest_Data/Plugins"
+          sha256sum "$GAME/TheForest.exe"
+
+      - name: Restore release keystore (optional)
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            mkdir -p work
+            printf '%s' "$KEYSTORE_B64" | base64 -d > work/release.keystore
+            echo "Using stored release keystore"
+          else
+            echo "No stored keystore; a new one will be generated for this build"
+          fi
+
+      - name: Build toolchain image
+        run: docker build -t theforest-build docker
+
+      - name: Build AOT APK
+        run: |
+          set -e
+          docker run --rm \
+            -v "$PWD:/w" \
+            -v "/tmp/game:/game:ro" \
+            -w /w -e JOBS=4 \
+            theforest-build sh tools/build.sh /game
+          ls -lh out/
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TheForest-Android-AOT
+          path: out/TheForest-Android-AOT-*.apk
+          if-no-files-found: error
